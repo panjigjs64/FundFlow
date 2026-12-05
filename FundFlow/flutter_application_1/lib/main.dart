@@ -48,9 +48,21 @@ class FundFlowApp extends StatelessWidget {
         useMaterial3: true,
         brightness: Brightness.dark,
         scaffoldBackgroundColor: AppColors.darkBg,
+        cardColor: AppColors.darkCard,
         colorScheme: ColorScheme.fromSeed(
           seedColor: AppColors.primaryGreen,
           brightness: Brightness.dark,
+        ).copyWith(
+          surface: AppColors.darkBg,
+          onSurface: AppColors.darkTextPrimary,
+          onSurfaceVariant: AppColors.darkTextSecondary,
+          surfaceContainerLowest: AppColors.darkBg,
+          surfaceContainerLow: AppColors.darkSurface,
+          surfaceContainer: AppColors.darkCard,
+          surfaceContainerHigh: AppColors.darkCard, // dialog, bottom sheet
+          surfaceContainerHighest: AppColors.darkSurface,
+          outline: AppColors.darkBorder,
+          outlineVariant: AppColors.darkBorder,
         ),
       ),
       home: const LoadingPage(),

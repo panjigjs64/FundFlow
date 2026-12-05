@@ -67,6 +67,8 @@ class AuthProvider extends ChangeNotifier {
     String? tingkat,
     String? tahunLulus,
     String? nomorTelepon,
+    String? fotoBase64,
+    bool hapusFoto = false,
   }) async {
     if (_currentUser == null) return;
     final updated = await _service.updateProfile(
@@ -75,6 +77,8 @@ class AuthProvider extends ChangeNotifier {
       tingkat: tingkat,
       tahunLulus: tahunLulus,
       nomorTelepon: nomorTelepon,
+      fotoBase64: fotoBase64,
+      hapusFoto: hapusFoto,
     );
     if (updated != null) {
       _currentUser = updated;

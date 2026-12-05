@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_icons.dart';
+import '../utils/format.dart';
 
 class TransaksiDialog extends StatefulWidget {
   final bool isPemasukanDefault;
@@ -22,16 +24,6 @@ class _TransaksiDialogState extends State<TransaksiDialog> {
   String _selectedKategori = 'Makanan';
   String? _error;
 
-  final List<Map<String, dynamic>> _kategoriList = [
-    {'name': 'Makanan', 'icon': Icons.restaurant},
-    {'name': 'Transportasi', 'icon': Icons.directions_bus},
-    {'name': 'Belanja', 'icon': Icons.shopping_bag},
-    {'name': 'Pendidikan', 'icon': Icons.school},
-    {'name': 'Kesehatan', 'icon': Icons.favorite},
-    {'name': 'Tagihan', 'icon': Icons.receipt},
-    {'name': 'Lainnya', 'icon': Icons.more_horiz},
-  ];
-
   @override
   void initState() {
     super.initState();
@@ -39,13 +31,16 @@ class _TransaksiDialogState extends State<TransaksiDialog> {
   }
 
   void _submit() {
-    final ket = _ketController.text.trim();
-    final jumlah = double.tryParse(_jumlahController.text) ?? 0;
+    final jumlah = Fmt.parseRp(_jumlahController.text) ?? 0;
 
-    if (ket.isEmpty || jumlah <= 0) {
-      setState(() => _error = 'Isi keterangan dan jumlah dengan benar');
+    if (jumlah <= 0) {
+      setState(() => _error = 'Isi jumlah dengan benar');
       return;
     }
+    // Catatan opsional: kalau kosong, pakai nama kategori.
+    final ket = _ketController.text.trim().isEmpty
+        ? (_isPemasukan ? 'Pemasukan' : _selectedKategori)
+        : _ketController.text.trim();
     widget.onSubmit(ket, jumlah, _isPemasukan, _isPemasukan ? 'Pemasukan' : _selectedKategori);
     Navigator.pop(context);
   }
@@ -63,7 +58,7 @@ class _TransaksiDialogState extends State<TransaksiDialog> {
             // Toggle Pemasukan / Pengeluaran
             Container(
               decoration: BoxDecoration(
-                color: AppColors.offWhite,
+                color: AppColors.surface(context),
                 borderRadius: BorderRadius.circular(30),
               ),
               padding: const EdgeInsets.all(4),
@@ -80,7 +75,7 @@ class _TransaksiDialogState extends State<TransaksiDialog> {
                         ),
                         child: Text('Pengeluaran', textAlign: TextAlign.center,
                           style: TextStyle(fontWeight: FontWeight.bold,
-                            color: !_isPemasukan ? Colors.white : AppColors.textGrey)),
+                            color: !_isPemasukan ? Colors.white : AppColors.textSub(context))),
                       ),
                     ),
                   ),
@@ -95,7 +90,7 @@ class _TransaksiDialogState extends State<TransaksiDialog> {
                         ),
                         child: Text('Pemasukan', textAlign: TextAlign.center,
                           style: TextStyle(fontWeight: FontWeight.bold,
-                            color: _isPemasukan ? Colors.white : AppColors.textGrey)),
+                            color: _isPemasukan ? Colors.white : AppColors.textSub(context))),
                       ),
                     ),
                   ),
@@ -108,37 +103,39 @@ class _TransaksiDialogState extends State<TransaksiDialog> {
             if (!_isPemasukan) ...[
               const Text('Kategori', style: TextStyle(fontWeight: FontWeight.bold)),
               const SizedBox(height: 10),
-              SizedBox(
-                height: 80,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: _kategoriList.length,
-                  itemBuilder: (context, i) {
-                    final cat = _kategoriList[i];
-                    final isSel = _selectedKategori == cat['name'];
-                    return GestureDetector(
-                      onTap: () => setState(() => _selectedKategori = cat['name']),
-                      child: Container(
-                        width: 70,
-                        margin: const EdgeInsets.only(right: 8),
-                        child: Column(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: isSel ? AppColors.primaryGreen : AppColors.offWhite,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(cat['icon'], color: isSel ? Colors.white : AppColors.textGrey),
+              Wrap(
+                spacing: 8,
+                runSpacing: 12,
+                children: AppIcons.kategoriPengeluaran.map((name) {
+                  final style = AppIcons.kategori(name);
+                  final isSel = _selectedKategori == name;
+                  return GestureDetector(
+                    onTap: () => setState(() => _selectedKategori = name),
+                    child: SizedBox(
+                      width: 62,
+                      child: Column(
+                        children: [
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 150),
+                            width: 48,
+                            height: 48,
+                            decoration: BoxDecoration(
+                              color: isSel ? style.color : style.color.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: isSel ? style.color : Colors.transparent, width: 1.5),
                             ),
-                            const SizedBox(height: 4),
-                            Text(cat['name'], style: TextStyle(fontSize: 10, fontWeight: isSel ? FontWeight.bold : FontWeight.normal)),
-                          ],
-                        ),
+                            child: Icon(style.icon, color: isSel ? Colors.white : style.color, size: 24),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 10, fontWeight: isSel ? FontWeight.bold : FontWeight.normal)),
+                        ],
                       ),
-                    );
-                  },
-                ),
+                    ),
+                  );
+                }).toList(),
               ),
               const SizedBox(height: 16),
             ],
@@ -147,10 +144,11 @@ class _TransaksiDialogState extends State<TransaksiDialog> {
             TextField(
               controller: _jumlahController,
               keyboardType: TextInputType.number,
+              inputFormatters: [RupiahInputFormatter()],
               style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
               decoration: InputDecoration(
                 prefixText: 'Rp ',
-                prefixStyle: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.textGrey),
+                prefixStyle: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.textSub(context)),
                 hintText: '0',
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
               ),

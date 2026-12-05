@@ -8,6 +8,15 @@ import '../models/achievement_model.dart';
 import '../data/event_data.dart';
 import '../repositories/local_storage.dart';
 import '../theme/app_colors.dart';
+import '../utils/format.dart';
+
+/// Hasil evaluasi peringatan dini saldo. level 0 = aman, 1..3 = alert 1..3.
+class EwsResult {
+  final int level;
+  final String title;
+  final String message;
+  const EwsResult(this.level, this.title, this.message);
+}
 
 class SimulationProvider extends ChangeNotifier {
   final LocalStorage _storage = LocalStorage();
@@ -21,6 +30,18 @@ class SimulationProvider extends ChangeNotifier {
   final List<AchievementModel> _newAchievements = [];
   RandomEvent? _pendingEvent;
   String? _ewsMessage;
+  String? _ewsTitle;
+  int _ewsLevel = 0;
+
+  // Peringatan dini saldo bertingkat
+  double _saldoAwalPeriode = 0; // saldo saat periode berjalan dimulai (setelah beban wajib)
+  double _carryOver = 0;        // sisa saldo periode lalu yang dibawa ke periode ini
+  double get carryOver => _carryOver;
+  int _ewsLevelShown = 0;       // level tertinggi yang sudah ditampilkan di periode ini
+
+  // Pengatur frekuensi event acak
+  int? _lastEventHari;      // totalHari saat event terakhir muncul
+  int _eventPeriodeIni = 0; // jumlah event di periode berjalan
 
   // ===== GETTER =====
   SimulationState get state => _state;
@@ -30,12 +51,15 @@ class SimulationProvider extends ChangeNotifier {
   RandomEvent? get pendingEvent => _pendingEvent;
   String? get userId => _userId;
   String? get ewsMessage => _ewsMessage;
+  String? get ewsTitle => _ewsTitle;
+  int get ewsLevel => _ewsLevel;
 
   bool get isRunning => _state.status == SimulationStatus.running;
   bool get isIdle => _state.status == SimulationStatus.idle;
   bool get isSetup => _state.status == SimulationStatus.setup;
   bool get isFinished => _state.status == SimulationStatus.finished;
-  bool get isOff => isIdle || isFinished;
+  /// Simulasi belum berjalan (belum dimulai, sedang setup, atau sudah selesai).
+  bool get isOff => !isRunning;
 
   bool get isSetupLengkap =>
       _state.bebanWajib.isNotEmpty && _state.targets.isNotEmpty;
@@ -49,13 +73,16 @@ class SimulationProvider extends ChangeNotifier {
   List<Map<String, dynamic>> get notifikasiList {
     final list = <Map<String, dynamic>>[];
 
-    // 1. EWS
-    if (_state.saldo < (_state.totalBebanWajib * 0.2) && _state.saldo > 0) {
+    // 1. EWS (3 level)
+    final ews = _evaluasiEws();
+    if (ews.level > 0) {
       list.add({
-        'title': 'Saldo Menipis',
-        'desc': 'Saldo kamu di bawah 20% dari beban wajib. Segera hemat!',
-        'icon': Icons.warning_amber_rounded,
-        'color': Colors.orange,
+        'title': ews.title,
+        'desc': ews.message,
+        'icon': ews.level == 3 ? Icons.error_rounded : Icons.warning_amber_rounded,
+        'color': ews.level == 1
+            ? const Color(0xFFF59E0B)
+            : (ews.level == 2 ? AppColors.orange : AppColors.dangerRed),
         'time': 'Baru saja',
       });
     }
@@ -81,14 +108,23 @@ class SimulationProvider extends ChangeNotifier {
       }
     }
 
-    // 3. Event
-    if (_state.eventLog.isNotEmpty) {
+    // 3. Keputusan event (alternatif tanpa biaya)
+    final ditolak = _state.eventLog
+        .where((e) => e.endsWith('_ditolak'))
+        .toList()
+        .reversed
+        .take(5);
+    for (final log in ditolak) {
+      final id = log.substring(0, log.length - '_ditolak'.length);
+      final idx = EventData.all.indexWhere((e) => e.id == id);
+      if (idx == -1) continue;
+      final ev = EventData.all[idx];
       list.add({
-        'title': 'Aktivitas Event',
-        'desc': 'Kamu baru saja menghadapi ${_state.eventLog.length} event simulasi.',
-        'icon': Icons.notifications_active,
-        'color': AppColors.darkNavy,
-        'time': '2 hari lalu',
+        'title': '${ev.judul}: ${ev.tolakLabel}',
+        'desc': ev.tolakNotif,
+        'icon': Icons.notifications_active_rounded,
+        'color': const Color(0xFFF59E0B),
+        'time': 'Keputusanmu',
       });
     }
 
@@ -165,8 +201,17 @@ class SimulationProvider extends ChangeNotifier {
         achievements: (raw['achievements'] as List? ?? []).map((e) => AchievementModel.fromJson(e)).toList(),
         eventLog: (raw['eventLog'] as List? ?? []).cast<String>(),
       );
+      _lastEventHari = raw['lastEventHari'];
+      _eventPeriodeIni = raw['eventPeriodeIni'] ?? 0;
+      final tersimpan = (raw['saldoAwalPeriode'] ?? 0).toDouble();
+      // Data lama belum menyimpan nilai ini: perkirakan dari saldo awal - beban wajib.
+      final perkiraan = _state.saldoAwal - totalBebanWajib;
+      _saldoAwalPeriode = tersimpan > 0
+          ? tersimpan
+          : (perkiraan > 0 ? perkiraan : _state.saldo);
     }
-    _checkEarlyWarningSystem(_state.saldo);
+    _ewsLevelShown = 0;
+    _checkEarlyWarningSystem(_state.saldo, silent: true);
     notifyListeners();
   }
 
@@ -187,6 +232,9 @@ class SimulationProvider extends ChangeNotifier {
       'transaksiList': _state.transaksiList.map((e) => e.toJson()).toList(),
       'achievements': _state.achievements.map((e) => e.toJson()).toList(),
       'eventLog': _state.eventLog,
+      'lastEventHari': _lastEventHari,
+      'eventPeriodeIni': _eventPeriodeIni,
+      'saldoAwalPeriode': _saldoAwalPeriode,
     });
   }
 
@@ -265,6 +313,10 @@ class SimulationProvider extends ChangeNotifier {
       achievements: AchievementData.defaultList(),
       eventLog: [],
     );
+    _lastEventHari = null;
+    _eventPeriodeIni = 0;
+    _saldoAwalPeriode = _state.saldo;
+    _ewsLevelShown = 0;
 
     final trxBeban = TransaksiModel(
       id: 'beban_periode_1_${DateTime.now().millisecondsSinceEpoch}',
@@ -344,12 +396,15 @@ class SimulationProvider extends ChangeNotifier {
     final periodeHari = _state.periodeHari ?? 30;
     final newDay = _state.currentDay + 1;
     final newTotal = _state.totalHari + 1;
+    final periodeBaru = newDay >= periodeHari;
 
-    if (newDay >= periodeHari) {
+    if (periodeBaru) {
+      _eventPeriodeIni = 0; // periode baru, kuota event di-reset
       final newPeriod = _state.currentPeriod + 1;
       final totalBeban = totalBebanWajib;
-      final saldoSisa = _state.saldo;
-      final saldoSetelahBeban = saldoSisa - totalBeban;
+      final saldoSisa = _state.saldo; // sisa periode lalu = tambahan (carry-over)
+      final pemasukanBaru = _state.saldoAwal; // saldo awal masuk lagi tiap periode
+      final saldoSetelahBeban = saldoSisa + pemasukanBaru - totalBeban;
 
       if (_state.totalPengeluaran <= (_state.saldoAwal * 0.8)) {
         _unlockAchievement('disiplin');
@@ -364,6 +419,20 @@ class SimulationProvider extends ChangeNotifier {
 
       if (saldoSisa > 0) _unlockAchievement('survive_30');
 
+      // Anggaran periode baru = saldo setelah beban wajib dipotong
+      _saldoAwalPeriode = _state.saldo;
+      _carryOver = saldoSisa;
+      _ewsLevelShown = 0;
+
+      final trxMasuk = TransaksiModel(
+        id: 'masuk_periode_${newPeriod}_${DateTime.now().millisecondsSinceEpoch}',
+        keterangan: 'Saldo awal periode $newPeriod',
+        jumlah: pemasukanBaru,
+        isPemasukan: true,
+        hariKe: newTotal,
+        tanggal: _state.currentRealDate,
+        kategori: 'Pemasukan',
+      );
       final trxBeban = TransaksiModel(
         id: 'beban_periode_${newPeriod}_${DateTime.now().millisecondsSinceEpoch}',
         keterangan: 'Beban wajib periode $newPeriod',
@@ -373,7 +442,7 @@ class SimulationProvider extends ChangeNotifier {
         tanggal: _state.currentRealDate,
         kategori: 'Beban Wajib',
       );
-      _state = _state.copyWith(transaksiList: [..._state.transaksiList, trxBeban]);
+      _state = _state.copyWith(transaksiList: [..._state.transaksiList, if (pemasukanBaru > 0) trxMasuk, trxBeban]);
     } else {
       _state = _state.copyWith(currentDay: newDay, totalHari: newTotal);
     }
@@ -381,8 +450,16 @@ class SimulationProvider extends ChangeNotifier {
     _checkAchievements();
     _checkEarlyWarningSystem(_state.saldo);
 
-    final event = EventData.rollEvent();
-    if (event != null) _pendingEvent = event;
+    final event = EventData.rollEvent(
+      hariSejakEventTerakhir:
+          _lastEventHari == null ? null : newTotal - _lastEventHari!,
+      eventPeriodeIni: _eventPeriodeIni,
+    );
+    if (event != null) {
+      _pendingEvent = event;
+      _lastEventHari = newTotal;
+      _eventPeriodeIni++;
+    }
 
     await _persist();
     notifyListeners();
@@ -444,38 +521,21 @@ class SimulationProvider extends ChangeNotifier {
     return true;
   }
 
-  Future<void> tolakEvent() async {
-    if (_pendingEvent == null) return;
+  /// Memilih alternatif (pengganti "tolak"). TIDAK memotong saldo.
+  /// Mengembalikan event yang diambil keputusannya untuk ditampilkan sebagai notifikasi.
+  Future<RandomEvent?> tolakEvent() async {
+    if (_pendingEvent == null) return null;
     final event = _pendingEvent!;
 
-    // Event Opsional ditolak tidak kena denda
-    if (event.biaya > 0 && event.tipe == EventTipe.pengeluaran) {
-      final konsekuensi = event.biaya * 0.5;
-      final trx = TransaksiModel(
-        id: 'event_tolak_${event.id}_${DateTime.now().millisecondsSinceEpoch}',
-        keterangan: 'Denda: ${event.judul} (Ditolak)',
-        jumlah: konsekuensi,
-        isPemasukan: false,
-        hariKe: _state.totalHari,
-        tanggal: _state.currentRealDate,
-        kategori: 'Event',
-      );
-      final newSaldo = _state.saldo - konsekuensi;
-      _state = _state.copyWith(
-        saldo: newSaldo < 0 ? 0 : newSaldo,
-        transaksiList: [..._state.transaksiList, trx],
-        eventLog: [..._state.eventLog, '${event.id}_ditolak'],
-      );
-    } else {
-      _state = _state.copyWith(
-        eventLog: [..._state.eventLog, '${event.id}_ditolak_tanpa_denda'],
-      );
-    }
+    _state = _state.copyWith(
+      eventLog: [..._state.eventLog, '${event.id}_ditolak'],
+    );
 
     _pendingEvent = null;
     _checkEarlyWarningSystem(_state.saldo);
     await _persist();
     notifyListeners();
+    return event;
   }
 
   // ============================================================
@@ -588,21 +648,83 @@ class SimulationProvider extends ChangeNotifier {
   // ============================================================
   // ==================== EWS / RESET ===========================
   // ============================================================
-  void _checkEarlyWarningSystem(double currentSaldo) {
-    final danaDarurat = _state.totalDanaDarurat;
-    final threshold = _state.totalBebanWajib * 0.2;
+  /// Menghitung level peringatan saldo untuk periode berjalan.
+  ///
+  /// Jatah per hari = anggaran periode / jumlah hari periode.
+  /// - Alert 1: saldo di bawah saldo ideal hari ini (anggaran - jatah x hari berjalan)
+  /// - Alert 2: saldo tersisa <= 50% dari anggaran periode
+  /// - Alert 3: saldo tersisa <= 25% dari anggaran periode (peringatan terakhir)
+  EwsResult _evaluasiEws() {
+    const aman = EwsResult(0, '', '');
+    final periodeHari = _state.periodeHari ?? 30;
+    final base = _saldoAwalPeriode;
+    if (!isRunning || base <= 0 || periodeHari <= 0) return aman;
 
-    if (currentSaldo <= 0) {
-      _ewsMessage = "Waduh! Saldo kamu habis. Coba ambil dari tabungan target atau kurangi pengeluaran.";
-    } else if (currentSaldo < threshold && danaDarurat <= 0) {
-      _ewsMessage = "Peringatan! Saldo kamu menipis dan Dana Darurat kosong. Segera hemat!";
-    } else {
-      _ewsMessage = null;
+    final saldo = _state.saldo;
+    final jatahHarian = base / periodeHari;
+    final hariBerjalan = _state.currentDay + 1; // hari ke-n dalam periode
+    final sisaHari = (periodeHari - hariBerjalan).clamp(0, periodeHari).toInt();
+    final saldoIdeal = (base - jatahHarian * hariBerjalan).clamp(0.0, base).toDouble();
+    final catatan = _carryOver > 0 ? ' (sudah termasuk sisa periode lalu ${Fmt.rp(_carryOver)})' : '';
+    final persen = (saldo / base * 100).clamp(0, 100).toStringAsFixed(0);
+
+    // Uang yang dipindah ke tabungan target bukan pemborosan: jangan dihitung
+    // sebagai pengeluaran saat menilai kecepatan belanja.
+    final awalPeriodeHari = _state.totalHari - _state.currentDay;
+    final tabungan = _state.transaksiList
+        .where((t) => !t.isPemasukan && t.kategori == 'Tabungan' && t.hariKe >= awalPeriodeHari)
+        .fold(0.0, (a, t) => a + t.jumlah);
+
+    if (saldo <= base * 0.25) {
+      return EwsResult(
+        3,
+        saldo <= 0 ? 'Peringatan Terakhir: Saldo Habis' : 'Peringatan Terakhir: Saldo Tinggal 25%',
+        saldo <= 0
+            ? 'Saldo kamu habis padahal masih ada $sisaHari hari di periode ini. Coba ambil dari tabungan target atau pakai Dana Darurat, dan hentikan semua pengeluaran non-esensial.'
+            : 'Saldo tinggal ${Fmt.rp(saldo)} ($persen% dari anggaran periode ${Fmt.rp(base)}$catatan) dengan sisa $sisaHari hari. Tahan semua pengeluaran non-esensial dan siapkan Dana Darurat.',
+      );
+    }
+    if (saldo <= base * 0.5) {
+      return EwsResult(
+        2,
+        'Peringatan 2: Saldo Tersisa 50%',
+        'Saldo tinggal ${Fmt.rp(saldo)} ($persen% dari anggaran periode ${Fmt.rp(base)}$catatan) dan masih ada $sisaHari hari lagi. Mulai prioritaskan kebutuhan penting.',
+      );
+    }
+    if (saldo + tabungan < saldoIdeal) {
+      return EwsResult(
+        1,
+        'Peringatan 1: Pengeluaran di Atas Jatah',
+        'Jatah per hari kamu ${Fmt.rp(jatahHarian)} (anggaran ${Fmt.rp(base)}$catatan dibagi $periodeHari hari). Di hari ke-$hariBerjalan saldo idealnya sekitar ${Fmt.rp(saldoIdeal)}, tapi sekarang ${Fmt.rp(saldo)}. Kurangi pengeluaran agar cukup sampai akhir periode.',
+      );
+    }
+    return aman;
+  }
+
+  /// Memeriksa peringatan. Setiap level hanya muncul 1x per periode
+  /// (muncul lagi jika saldo sempat pulih lalu turun kembali).
+  /// [silent] = true untuk memuat data tanpa memunculkan dialog.
+  void _checkEarlyWarningSystem(double currentSaldo, {bool silent = false}) {
+    final hasil = _evaluasiEws();
+
+    if (hasil.level < _ewsLevelShown) _ewsLevelShown = hasil.level; // saldo pulih
+    if (hasil.level > _ewsLevelShown) {
+      _ewsLevelShown = hasil.level;
+      if (!silent) {
+        _ewsLevel = hasil.level;
+        _ewsTitle = hasil.title;
+        _ewsMessage = hasil.message;
+      }
     }
   }
 
+  /// Status peringatan saat ini (live). Level 0 = aman -> chip hilang.
+  EwsResult get ewsStatus => _evaluasiEws();
+
   void clearEwsMessage() {
     _ewsMessage = null;
+    _ewsTitle = null;
+    _ewsLevel = 0;
     notifyListeners();
   }
 
@@ -612,7 +734,14 @@ class SimulationProvider extends ChangeNotifier {
     _draftTargets = [];
     _newAchievements.clear();
     _pendingEvent = null;
+    _lastEventHari = null;
+    _eventPeriodeIni = 0;
     _ewsMessage = null;
+    _ewsTitle = null;
+    _ewsLevel = 0;
+    _ewsLevelShown = 0;
+    _saldoAwalPeriode = 0;
+    _carryOver = 0;
     _userId = null;
     notifyListeners();
   }
@@ -625,7 +754,14 @@ class SimulationProvider extends ChangeNotifier {
     _draftTargets = [];
     _newAchievements.clear();
     _pendingEvent = null;
+    _lastEventHari = null;
+    _eventPeriodeIni = 0;
     _ewsMessage = null;
+    _ewsTitle = null;
+    _ewsLevel = 0;
+    _ewsLevelShown = 0;
+    _saldoAwalPeriode = 0;
+    _carryOver = 0;
     notifyListeners();
   }
 }

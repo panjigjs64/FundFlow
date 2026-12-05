@@ -8,6 +8,9 @@ class UserModel {
   final String? tahunLulus;
   final String? nomorTelepon;
 
+  /// Foto profil (JPEG yang sudah diperkecil) dalam base64. null = belum ada foto.
+  final String? fotoBase64;
+
   UserModel({
     required this.id,
     required this.nama,
@@ -17,6 +20,7 @@ class UserModel {
     this.tingkat,
     this.tahunLulus,
     this.nomorTelepon,
+    this.fotoBase64,
   });
 
   Map<String, dynamic> toJson() => {
@@ -28,6 +32,7 @@ class UserModel {
         'tingkat': tingkat,
         'tahunLulus': tahunLulus,
         'nomorTelepon': nomorTelepon,
+        'fotoBase64': fotoBase64,
       };
 
   factory UserModel.fromJson(Map<String, dynamic> json) => UserModel(
@@ -39,5 +44,6 @@ class UserModel {
         tingkat: json['tingkat'],
         tahunLulus: json['tahunLulus'],
         nomorTelepon: json['nomorTelepon'],
+        fotoBase64: json['fotoBase64'],
       );
 }

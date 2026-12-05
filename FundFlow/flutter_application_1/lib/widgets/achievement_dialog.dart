@@ -45,18 +45,18 @@ class AchievementDialog extends StatelessWidget {
             Text(
               achievement.judul,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: AppColors.darkNavy,
+                color: AppColors.text(context),
               ),
             ),
             const SizedBox(height: 6),
             Text(
               achievement.deskripsi,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                  fontSize: 12, color: AppColors.textGrey, height: 1.4),
+              style: TextStyle(
+                  fontSize: 12, color: AppColors.textSub(context), height: 1.4),
             ),
             const SizedBox(height: 20),
             SizedBox(

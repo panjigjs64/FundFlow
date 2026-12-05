@@ -5,7 +5,7 @@ import 'achievement_model.dart';
 
 enum SimulationStatus { idle, setup, running, finished }
 
-enum PeriodeType { mingguan, bulanan, semester, tahunan }
+enum PeriodeType { mingguan, bulanan, semester, tahunan, lainnya }
 
 class SimulationState {
   final SimulationStatus status;
@@ -82,6 +82,8 @@ class SimulationState {
         return 'Semester';
       case PeriodeType.tahunan:
         return 'Tahunan';
+      case PeriodeType.lainnya:
+        return '${periodeHari ?? 0} Hari';
       default:
         return '-';
     }

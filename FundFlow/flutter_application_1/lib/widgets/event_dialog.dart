@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../data/event_data.dart';
 import '../theme/app_colors.dart';
+import '../utils/format.dart';
 
 class EventDialog extends StatelessWidget {
   final RandomEvent event;
@@ -18,17 +19,7 @@ class EventDialog extends StatelessWidget {
     required this.onTolak,
   });
 
-  String _formatRp(double angka) {
-    final str = angka.toStringAsFixed(0);
-    final buf = StringBuffer();
-    int c = 0;
-    for (int i = str.length - 1; i >= 0; i--) {
-      buf.write(str[i]);
-      c++;
-      if (c % 3 == 0 && i != 0) buf.write('.');
-    }
-    return 'Rp ${buf.toString().split('').reversed.join()}';
-  }
+  String _formatRp(double angka) => Fmt.rp(angka);
 
   @override
   Widget build(BuildContext context) {
@@ -71,18 +62,18 @@ class EventDialog extends StatelessWidget {
             Text(
               event.judul,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
-                color: AppColors.darkNavy,
+                color: AppColors.text(context),
               ),
             ),
             const SizedBox(height: 8),
             Text(
               event.deskripsi,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                  fontSize: 12, color: AppColors.textGrey, height: 1.4),
+              style: TextStyle(
+                  fontSize: 12, color: AppColors.textSub(context), height: 1.4),
             ),
             const SizedBox(height: 16),
             Container(
@@ -119,13 +110,13 @@ class EventDialog extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: _infoBox('Saldo', _formatRp(saldoSaatIni),
+                  child: _infoBox(context, 'Saldo', _formatRp(saldoSaatIni),
                       AppColors.primaryGreen),
                 ),
                 if (isPengeluaran || isOpsional) ...[
                   const SizedBox(width: 8),
                   Expanded(
-                    child: _infoBox('Dana Darurat',
+                    child: _infoBox(context, 'Dana Darurat',
                         _formatRp(danaDarurat), AppColors.primaryBlue),
                   ),
                 ],
@@ -163,7 +154,7 @@ class EventDialog extends StatelessWidget {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primaryGreen,
                     foregroundColor: Colors.white,
-                    disabledBackgroundColor: AppColors.lightGrey,
+                    disabledBackgroundColor: AppColors.border(context),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8),
@@ -184,9 +175,9 @@ class EventDialog extends StatelessWidget {
                         ? () => onTerima('dana_darurat')
                         : null,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primaryBlue,
+                      backgroundColor: AppColors.actionBlue,
                       foregroundColor: Colors.white,
-                      disabledBackgroundColor: AppColors.lightGrey,
+                      disabledBackgroundColor: AppColors.border(context),
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
@@ -204,18 +195,22 @@ class EventDialog extends StatelessWidget {
                 child: OutlinedButton(
                   onPressed: onTolak,
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.dangerRed,
-                    side: const BorderSide(color: AppColors.dangerRed),
+                    foregroundColor: AppColors.text(context),
+                    side: BorderSide(color: AppColors.border(context), width: 1.5),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8),
                     ),
                   ),
-                  child: const Text('Tolak (Konsekuensi)',
-                      style: TextStyle(
+                  child: Text(event.tolakLabel,
+                      style: const TextStyle(
                           fontSize: 13, fontWeight: FontWeight.bold)),
                 ),
               ),
+              const SizedBox(height: 6),
+              Text('Tanpa biaya. Saldomu tidak terpotong.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 10, color: AppColors.textSub(context))),
             ],
           ],
         ),
@@ -223,19 +218,19 @@ class EventDialog extends StatelessWidget {
     );
   }
 
-  Widget _infoBox(String label, String value, Color color) {
+  Widget _infoBox(BuildContext context, String label, String value, Color color) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
       decoration: BoxDecoration(
-        color: AppColors.offWhite,
+        color: AppColors.surface(context),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.lightGrey),
+        border: Border.all(color: AppColors.border(context)),
       ),
       child: Column(
         children: [
           Text(label,
-              style: const TextStyle(
-                  fontSize: 9, color: AppColors.textGrey)),
+              style: TextStyle(
+                  fontSize: 9, color: AppColors.textSub(context))),
           const SizedBox(height: 2),
           Text(value,
               style: TextStyle(

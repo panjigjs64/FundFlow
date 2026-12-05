@@ -5,6 +5,7 @@ import '../theme/app_colors.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/custom_textfield.dart';
 import '../widgets/gradient_background.dart';
+import '../widgets/profile_avatar.dart';
 
 class EditProfilePage extends StatefulWidget {
   const EditProfilePage({super.key});
@@ -77,7 +78,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                       child: Container(
                         padding: const EdgeInsets.all(6),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: AppColors.card(context),
                           shape: BoxShape.circle,
                           boxShadow: [
                             BoxShadow(
@@ -86,17 +87,17 @@ class _EditProfilePageState extends State<EditProfilePage> {
                             ),
                           ],
                         ),
-                        child: const Icon(Icons.arrow_back,
-                            size: 18, color: AppColors.darkNavy),
+                        child: Icon(Icons.arrow_back,
+                            size: 18, color: AppColors.text(context)),
                       ),
                     ),
                     const SizedBox(width: 10),
-                    const Text(
+                    Text(
                       'Edit Profil',
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.bold,
-                        color: AppColors.darkNavy,
+                        color: AppColors.text(context),
                       ),
                     ),
                   ],
@@ -108,37 +109,11 @@ class _EditProfilePageState extends State<EditProfilePage> {
                   child: Column(
                     children: [
                       // Avatar
+                      const Center(child: ProfileAvatar(radius: 48)),
+                      const SizedBox(height: 6),
                       Center(
-                        child: Stack(
-                          children: [
-                            Container(
-                              width: 100,
-                              height: 100,
-                              decoration: BoxDecoration(
-                                color: AppColors.lightGrey,
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                    color: AppColors.primaryBlue,
-                                    width: 3),
-                              ),
-                              child: const Icon(Icons.person,
-                                  size: 60, color: Colors.white),
-                            ),
-                            Positioned(
-                              bottom: 0,
-                              right: 0,
-                              child: Container(
-                                padding: const EdgeInsets.all(6),
-                                decoration: const BoxDecoration(
-                                  color: AppColors.primaryBlue,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(Icons.camera_alt,
-                                    size: 14, color: Colors.white),
-                              ),
-                            ),
-                          ],
-                        ),
+                        child: Text('Ketuk foto untuk mengganti',
+                            style: TextStyle(fontSize: 11, color: AppColors.textSub(context))),
                       ),
                       const SizedBox(height: 20),
 
@@ -146,11 +121,11 @@ class _EditProfilePageState extends State<EditProfilePage> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('Informasi Pribadi',
+                            Text('Informasi Pribadi',
                                 style: TextStyle(
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.bold,
-                                    color: AppColors.darkNavy)),
+                                    color: AppColors.text(context))),
                             const SizedBox(height: 14),
                             CustomTextField(
                               label: 'Nama Lengkap',
@@ -172,11 +147,11 @@ class _EditProfilePageState extends State<EditProfilePage> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('Informasi Akademik',
+                            Text('Informasi Akademik',
                                 style: TextStyle(
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.bold,
-                                    color: AppColors.darkNavy)),
+                                    color: AppColors.text(context))),
                             const SizedBox(height: 14),
                             CustomTextField(
                               label: 'Nama Institusi',
@@ -210,7 +185,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
       bottomNavigationBar: Container(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.card(context),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.05),
@@ -222,7 +197,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
         child: CustomButton(
           label: 'Simpan Perubahan',
           onPressed: _save,
-          color: AppColors.primaryBlue,
+          color: AppColors.actionBlue,
         ),
       ),
     );
@@ -233,7 +208,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.card(context),
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(

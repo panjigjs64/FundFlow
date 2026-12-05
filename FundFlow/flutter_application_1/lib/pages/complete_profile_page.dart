@@ -45,7 +45,7 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
               child: Container(
                 padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.card(context),
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Column(
@@ -64,21 +64,21 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
                       ),
                     ),
                     const SizedBox(height: 20),
-                    const Text(
+                    Text(
                       'Lengkapi Profil',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
-                        color: AppColors.darkNavy,
+                        color: AppColors.text(context),
                       ),
                     ),
                     const SizedBox(height: 8),
-                    const Text(
+                    Text(
                       'Isi detail akademik dan kontakmu di sini.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                          fontSize: 12, color: AppColors.textGrey),
+                          fontSize: 12, color: AppColors.textSub(context)),
                     ),
                     const SizedBox(height: 20),
                     CustomTextField(

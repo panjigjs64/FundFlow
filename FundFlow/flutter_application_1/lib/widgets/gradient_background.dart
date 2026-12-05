@@ -13,7 +13,7 @@ class GradientBackground extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: isDark
-              ? [const Color(0xFF1A3A2E), const Color(0xFF0F172A)]
+              ? [const Color(0xFF14352B), const Color(0xFF0C1815)]
               : [
                   const Color(0xFFB8E6C1),
                   Colors.white,

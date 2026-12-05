@@ -29,12 +29,12 @@ class AlokasiPieChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (data.isEmpty) {
-      return const SizedBox(
+      return SizedBox(
         height: 180,
         child: Center(
           child: Text(
             'Belum ada data pengeluaran',
-            style: TextStyle(fontSize: 11, color: AppColors.textGrey),
+            style: TextStyle(fontSize: 11, color: AppColors.textSub(context)),
           ),
         ),
       );
@@ -90,8 +90,8 @@ class AlokasiPieChart extends StatelessWidget {
                 const SizedBox(width: 5),
                 Text(
                   '${e.key} (${_formatShort(e.value)})',
-                  style: const TextStyle(
-                      fontSize: 10, color: AppColors.darkNavy),
+                  style: TextStyle(
+                      fontSize: 10, color: AppColors.text(context)),
                 ),
               ],
             );
@@ -119,12 +119,12 @@ class TabunganBarChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (data.isEmpty) {
-      return const SizedBox(
+      return SizedBox(
         height: 200,
         child: Center(
           child: Text(
             'Belum ada target untuk ditampilkan',
-            style: TextStyle(fontSize: 11, color: AppColors.textGrey),
+            style: TextStyle(fontSize: 11, color: AppColors.textSub(context)),
           ),
         ),
       );
@@ -146,7 +146,7 @@ class TabunganBarChart extends StatelessWidget {
             drawVerticalLine: false,
             horizontalInterval: maxY / 4,
             getDrawingHorizontalLine: (value) => FlLine(
-              color: AppColors.lightGrey,
+              color: AppColors.border(context),
               strokeWidth: 1,
               dashArray: [4, 4],
             ),
@@ -177,9 +177,9 @@ class TabunganBarChart extends StatelessWidget {
                       child: Text(
                         data[idx].label,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 9,
-                          color: AppColors.darkNavy,
+                          color: AppColors.text(context),
                         ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
@@ -213,7 +213,7 @@ class TabunganBarChart extends StatelessWidget {
                 // Bar target (background abu-abu)
                 BarChartRodData(
                   toY: d.target,
-                  color: AppColors.lightGrey,
+                  color: AppColors.border(context),
                   width: 18,
                   borderRadius: BorderRadius.circular(4),
                 ),
@@ -264,12 +264,12 @@ class TrenSaldoLineChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (dataPoints.length < 2) {
-      return const SizedBox(
+      return SizedBox(
         height: 180,
         child: Center(
           child: Text(
             'Butuh minimal 2 hari untuk grafik tren',
-            style: TextStyle(fontSize: 11, color: AppColors.textGrey),
+            style: TextStyle(fontSize: 11, color: AppColors.textSub(context)),
           ),
         ),
       );
@@ -293,7 +293,7 @@ class TrenSaldoLineChart extends StatelessWidget {
                     ? (maxY - minY + 2 * padding) / 4
                     : 1,
             getDrawingHorizontalLine: (value) => FlLine(
-              color: AppColors.lightGrey,
+              color: AppColors.border(context),
               strokeWidth: 1,
               dashArray: [4, 4],
             ),

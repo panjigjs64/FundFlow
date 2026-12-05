@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../models/simulation_state.dart';
 import '../providers/simulation_provider.dart';
@@ -6,6 +7,9 @@ import '../theme/app_colors.dart';
 import '../data/target_icons.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/custom_textfield.dart';
+import '../utils/format.dart';
+import '../theme/app_icons.dart';
+import '../widgets/app_icon_box.dart';
 import '../widgets/gradient_background.dart';
 
 class SetupSimulationPage extends StatefulWidget {
@@ -21,6 +25,7 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
   // ===== LANGKAH 1 =====
   PeriodeType _periode = PeriodeType.bulanan;
   final _saldoController = TextEditingController();
+  final _customHariController = TextEditingController();
 
   // ===== LANGKAH 2 =====
   final _bebanNamaController = TextEditingController();
@@ -36,6 +41,7 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
   @override
   void dispose() {
     _saldoController.dispose();
+    _customHariController.dispose();
     _bebanNamaController.dispose();
     _bebanJumlahController.dispose();
     _targetNamaController.dispose();
@@ -44,17 +50,7 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
   }
 
   // ===== UTIL =====
-  String _formatRp(double angka) {
-    final str = angka.toStringAsFixed(0);
-    final buf = StringBuffer();
-    int c = 0;
-    for (int i = str.length - 1; i >= 0; i--) {
-      buf.write(str[i]);
-      c++;
-      if (c % 3 == 0 && i != 0) buf.write('.');
-    }
-    return 'Rp ${buf.toString().split('').reversed.join()}';
-  }
+  String _formatRp(double angka) => Fmt.rp(angka);
 
   String _formatTanggal(DateTime d) {
     const bulan = [
@@ -74,6 +70,8 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
         return 180;
       case PeriodeType.tahunan:
         return 365;
+      case PeriodeType.lainnya:
+        return int.tryParse(_customHariController.text.trim()) ?? 0;
     }
   }
 
@@ -87,6 +85,8 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
         return 'Semester';
       case PeriodeType.tahunan:
         return 'Tahunan';
+      case PeriodeType.lainnya:
+        return 'Lainnya';
     }
   }
 
@@ -96,10 +96,17 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
         _showSnack('Masukkan saldo utama terlebih dahulu');
         return;
       }
-      final saldo = double.tryParse(_saldoController.text);
+      final saldo = Fmt.parseRp(_saldoController.text);
       if (saldo == null || saldo <= 0) {
         _showSnack('Saldo harus berupa angka positif');
         return;
+      }
+      if (_periode == PeriodeType.lainnya) {
+        final h = int.tryParse(_customHariController.text.trim()) ?? 0;
+        if (h < 1 || h > 365) {
+          _showSnack('Lama periode harus 1 sampai 365 hari');
+          return;
+        }
       }
       setState(() => _step = 1);
     } else if (_step == 1) {
@@ -120,7 +127,7 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
   // ===== KONFIRMASI =====
   Future<void> _showKonfirmasi() async {
     final sim = context.read<SimulationProvider>();
-    final saldo = double.tryParse(_saldoController.text) ?? 0;
+    final saldo = Fmt.parseRp(_saldoController.text) ?? 0;
     final totalBeban =
         sim.draftBebanWajib.fold<double>(0, (s, b) => s + b.jumlah);
 
@@ -204,8 +211,8 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(label,
-              style: const TextStyle(
-                  fontSize: 12, color: AppColors.textGrey)),
+              style: TextStyle(
+                  fontSize: 12, color: AppColors.textSub(context))),
           Text(value,
               style: TextStyle(
                   fontSize: 12,
@@ -213,7 +220,7 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
                       bold ? FontWeight.bold : FontWeight.w600,
                   color: bold
                       ? AppColors.primaryGreen
-                      : AppColors.darkNavy)),
+                      : AppColors.text(context))),
         ],
       ),
     );
@@ -270,7 +277,7 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
                 child: Container(
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: AppColors.card(context),
                     shape: BoxShape.circle,
                     boxShadow: [
                       BoxShadow(
@@ -279,17 +286,28 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
                       ),
                     ],
                   ),
-                  child: const Icon(Icons.arrow_back,
-                      size: 18, color: AppColors.darkNavy),
+                  child: Icon(Icons.arrow_back_rounded,
+                      size: 18, color: AppColors.text(context)),
                 ),
               ),
               const SizedBox(width: 10),
+              AppIconBox(
+                icon: [
+                  Icons.account_balance_wallet_rounded,
+                  Icons.receipt_long_rounded,
+                  Icons.flag_rounded,
+                ][_step],
+                color: [AppIcons.blue, AppColors.primaryGreen, AppColors.orange][_step],
+                size: 30,
+                radius: 9,
+              ),
+              const SizedBox(width: 8),
               Text(
                 titles[_step],
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.darkNavy,
+                  color: AppColors.text(context),
                 ),
               ),
             ],
@@ -305,7 +323,7 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
                   decoration: BoxDecoration(
                     color: isActive
                         ? AppColors.primaryGreen
-                        : AppColors.lightGrey,
+                        : AppColors.border(context),
                     borderRadius: BorderRadius.circular(4),
                   ),
                 ),
@@ -315,13 +333,40 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
           const SizedBox(height: 6),
           Text(
             'Langkah ${_step + 1} dari 3',
-            style: const TextStyle(
-                fontSize: 10, color: AppColors.textGrey),
+            style: TextStyle(
+                fontSize: 10, color: AppColors.textSub(context)),
           ),
         ],
       ),
     );
   }
+
+  IconData _periodeIcon(PeriodeType p) {
+    switch (p) {
+      case PeriodeType.mingguan:
+        return Icons.view_week_rounded;
+      case PeriodeType.bulanan:
+        return Icons.calendar_month_rounded;
+      case PeriodeType.semester:
+        return Icons.date_range_rounded;
+      case PeriodeType.tahunan:
+        return Icons.event_available_rounded;
+      case PeriodeType.lainnya:
+        return Icons.tune_rounded;
+    }
+  }
+
+  Widget _hapusBtn(VoidCallback onTap) => InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: const AppIconBox(
+          icon: Icons.delete_outline_rounded,
+          color: AppColors.dangerRed,
+          size: 34,
+          radius: 10,
+          iconSize: 18,
+        ),
+      );
 
   Widget _buildStepContent() {
     switch (_step) {
@@ -346,47 +391,74 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Pilihan Periode',
+              Text('Pilihan Periode',
                   style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.bold,
-                      color: AppColors.darkNavy)),
+                      color: AppColors.text(context))),
               const SizedBox(height: 10),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
-                children: PeriodeType.values.map((p) {
+                children: PeriodeType.values.where((p) => p != PeriodeType.tahunan).map((p) {
                   final isSelected = _periode == p;
                   return ChoiceChip(
                     label: Text(_getPeriodeLabel(p)),
+                    avatar: Icon(
+                      _periodeIcon(p),
+                      size: 16,
+                      color: isSelected ? Colors.white : AppColors.primaryGreen,
+                    ),
+                    showCheckmark: false,
                     selected: isSelected,
                     onSelected: (_) => setState(() => _periode = p),
                     labelStyle: TextStyle(
                       fontSize: 12,
                       color: isSelected
                           ? Colors.white
-                          : AppColors.darkNavy,
+                          : AppColors.text(context),
                       fontWeight: isSelected
                           ? FontWeight.bold
                           : FontWeight.normal,
                     ),
                     selectedColor: AppColors.primaryGreen,
-                    backgroundColor: AppColors.offWhite,
+                    backgroundColor: AppColors.surface(context),
                     side: BorderSide(
                       color: isSelected
                           ? AppColors.primaryGreen
-                          : AppColors.lightGrey,
+                          : AppColors.border(context),
                     ),
                   );
                 }).toList(),
               ),
+              if (_periode == PeriodeType.lainnya) ...[
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _customHariController,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    labelText: 'Lama periode (hari)',
+                    hintText: 'Contoh: 14',
+                    suffixText: 'hari',
+                    helperText: 'Isi 1 sampai 365 hari',
+                    filled: true,
+                    fillColor: AppColors.inputFill(context),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(color: AppColors.border(context)),
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 'Periode menentukan durasi 1 siklus. Setelah selesai, sisa saldo akan otomatis ditambahkan ke siklus berikutnya.',
                 style: TextStyle(
                     fontSize: 10,
                     height: 1.4,
-                    color: AppColors.textGrey),
+                    color: AppColors.textSub(context)),
               ),
             ],
           ),
@@ -396,23 +468,24 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Input Saldo Utama',
+              Text('Input Saldo Utama',
                   style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.bold,
-                      color: AppColors.darkNavy)),
+                      color: AppColors.text(context))),
               const SizedBox(height: 8),
               CustomTextField(
                 label: 'Saldo Awal',
-                hint: 'Contoh: 5000000',
+                hint: 'Contoh: 5.000.000',
                 controller: _saldoController,
                 keyboardType: TextInputType.number,
+                inputFormatters: [RupiahInputFormatter()],
               ),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 'Saldo ini akan menjadi modal awal simulasi kamu.',
                 style:
-                    TextStyle(fontSize: 10, color: AppColors.textGrey),
+                    TextStyle(fontSize: 10, color: AppColors.textSub(context)),
               ),
             ],
           ),
@@ -426,7 +499,7 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
     final sim = context.watch<SimulationProvider>();
     final list = sim.draftBebanWajib;
     final total = list.fold<double>(0, (s, b) => s + b.jumlah);
-    final saldo = double.tryParse(_saldoController.text) ?? 0;
+    final saldo = Fmt.parseRp(_saldoController.text) ?? 0;
 
     return Column(
       key: const ValueKey('step2'),
@@ -436,30 +509,30 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Daftar Pengeluaran Tetap',
+              Text('Daftar Pengeluaran Tetap',
                   style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.bold,
-                      color: AppColors.darkNavy)),
+                      color: AppColors.text(context))),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 'Masukkan pengeluaran rutin (Kos, Makan, Transport, dll).',
                 style: TextStyle(
-                    fontSize: 10, color: AppColors.textGrey),
+                    fontSize: 10, color: AppColors.textSub(context)),
               ),
               const SizedBox(height: 12),
               if (list.isEmpty)
                 Container(
                   padding: const EdgeInsets.symmetric(vertical: 24),
                   decoration: BoxDecoration(
-                    color: AppColors.offWhite,
+                    color: AppColors.surface(context),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: AppColors.lightGrey),
+                    border: Border.all(color: AppColors.border(context)),
                   ),
-                  child: const Center(
+                  child: Center(
                     child: Text('Belum ada beban wajib',
                         style: TextStyle(
-                            fontSize: 11, color: AppColors.textGrey)),
+                            fontSize: 11, color: AppColors.textSub(context))),
                   ),
                 )
               else
@@ -468,35 +541,37 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 10),
                       decoration: BoxDecoration(
-                        color: AppColors.offWhite,
+                        color: AppColors.surface(context),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: AppColors.lightGrey),
+                        border: Border.all(color: AppColors.border(context)),
                       ),
                       child: Row(
                         children: [
+                          AppIconBox(
+                            icon: AppIcons.beban(b.nama).icon,
+                            color: AppIcons.beban(b.nama).color,
+                            size: 38,
+                          ),
+                          const SizedBox(width: 10),
                           Expanded(
                             child: Column(
                               crossAxisAlignment:
                                   CrossAxisAlignment.start,
                               children: [
                                 Text(b.nama,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.bold,
-                                        color: AppColors.darkNavy)),
+                                        color: AppColors.text(context))),
                                 const SizedBox(height: 2),
                                 Text(_formatRp(b.jumlah),
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                         fontSize: 11,
-                                        color: AppColors.textGrey)),
+                                        color: AppColors.textSub(context))),
                               ],
                             ),
                           ),
-                          IconButton(
-                            onPressed: () => sim.removeDraftBeban(b.id),
-                            icon: const Icon(Icons.delete_outline,
-                                size: 20, color: AppColors.dangerRed),
-                          ),
+                          _hapusBtn(() => sim.removeDraftBeban(b.id)),
                         ],
                       ),
                     )),
@@ -509,22 +584,22 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
                       controller: _bebanNamaController,
                       decoration: InputDecoration(
                         hintText: 'Nama (cth: Kos)',
-                        hintStyle: const TextStyle(
-                            fontSize: 12, color: AppColors.lightGrey),
+                        hintStyle: TextStyle(
+                            fontSize: 12, color: AppColors.textSub(context).withValues(alpha: 0.6)),
                         isDense: true,
                         filled: true,
-                        fillColor: AppColors.offWhite,
+                        fillColor: AppColors.surface(context),
                         contentPadding: const EdgeInsets.symmetric(
                             horizontal: 10, vertical: 12),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(
-                              color: AppColors.lightGrey),
+                          borderSide: BorderSide(
+                              color: AppColors.border(context)),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(
-                              color: AppColors.lightGrey),
+                          borderSide: BorderSide(
+                              color: AppColors.border(context)),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
@@ -540,24 +615,25 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
                     child: TextField(
                       controller: _bebanJumlahController,
                       keyboardType: TextInputType.number,
+                      inputFormatters: [RupiahInputFormatter()],
                       decoration: InputDecoration(
                         hintText: 'Jumlah',
-                        hintStyle: const TextStyle(
-                            fontSize: 12, color: AppColors.lightGrey),
+                        hintStyle: TextStyle(
+                            fontSize: 12, color: AppColors.textSub(context).withValues(alpha: 0.6)),
                         isDense: true,
                         filled: true,
-                        fillColor: AppColors.offWhite,
+                        fillColor: AppColors.surface(context),
                         contentPadding: const EdgeInsets.symmetric(
                             horizontal: 10, vertical: 12),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(
-                              color: AppColors.lightGrey),
+                          borderSide: BorderSide(
+                              color: AppColors.border(context)),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(
-                              color: AppColors.lightGrey),
+                          borderSide: BorderSide(
+                              color: AppColors.border(context)),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
@@ -572,7 +648,7 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
                     onTap: () {
                       final nama = _bebanNamaController.text.trim();
                       final jumlah =
-                          double.tryParse(_bebanJumlahController.text) ?? 0;
+                          Fmt.parseRp(_bebanJumlahController.text) ?? 0;
                       if (nama.isEmpty || jumlah <= 0) {
                         _showSnack('Isi nama & jumlah dengan benar');
                         return;
@@ -581,16 +657,16 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
                       _bebanNamaController.clear();
                       _bebanJumlahController.clear();
                     },
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(12),
                     child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: const BoxDecoration(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
                         color: AppColors.primaryGreen,
-                        shape: BoxShape.circle,
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                      child: const Icon(Icons.add,
-                          color: Colors.white, size: 20),
+                      child: const Icon(Icons.add_rounded,
+                          color: Colors.white, size: 22),
                     ),
                   ),
                 ],
@@ -605,23 +681,23 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('Saldo Utama',
+                  Text('Saldo Utama',
                       style: TextStyle(
-                          fontSize: 11, color: AppColors.textGrey)),
+                          fontSize: 11, color: AppColors.textSub(context))),
                   Text(_formatRp(saldo),
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
-                          color: AppColors.darkNavy)),
+                          color: AppColors.text(context))),
                 ],
               ),
               const SizedBox(height: 6),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('Total Beban Wajib',
+                  Text('Total Beban Wajib',
                       style: TextStyle(
-                          fontSize: 11, color: AppColors.textGrey)),
+                          fontSize: 11, color: AppColors.textSub(context))),
                   Text(_formatRp(total),
                       style: const TextStyle(
                           fontSize: 12,
@@ -633,9 +709,9 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('Sisa untuk Harian',
+                  Text('Sisa untuk Harian',
                       style: TextStyle(
-                          fontSize: 11, color: AppColors.textGrey)),
+                          fontSize: 11, color: AppColors.textSub(context))),
                   Text(_formatRp(saldo - total),
                       style: TextStyle(
                           fontSize: 12,
@@ -666,11 +742,11 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Target yang Sudah Ditambahkan',
+                Text('Target yang Sudah Ditambahkan',
                     style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.bold,
-                        color: AppColors.darkNavy)),
+                        color: AppColors.text(context))),
                 const SizedBox(height: 10),
                 ...targets.map((t) {
                   final ic = TargetIcons.getByKey(t.iconKey);
@@ -678,22 +754,13 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
                     margin: const EdgeInsets.only(bottom: 8),
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: AppColors.offWhite,
+                      color: AppColors.surface(context),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: AppColors.lightGrey),
+                      border: Border.all(color: AppColors.border(context)),
                     ),
                     child: Row(
                       children: [
-                        Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: ic.color.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Icon(ic.icon,
-                              color: ic.color, size: 20),
-                        ),
+                        AppIconBox(icon: ic.icon, color: ic.color, size: 38),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Column(
@@ -701,24 +768,20 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
                                 CrossAxisAlignment.start,
                             children: [
                               Text(t.nama,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.bold,
-                                      color: AppColors.darkNavy)),
+                                      color: AppColors.text(context))),
                               const SizedBox(height: 2),
                               Text(
                                   '${t.labelPeriode} • ${_formatRp(t.jumlahTarget)}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                       fontSize: 10,
-                                      color: AppColors.textGrey)),
+                                      color: AppColors.textSub(context))),
                             ],
                           ),
                         ),
-                        IconButton(
-                          onPressed: () => sim.removeDraftTarget(t.id),
-                          icon: const Icon(Icons.delete_outline,
-                              size: 20, color: AppColors.dangerRed),
-                        ),
+                        _hapusBtn(() => sim.removeDraftTarget(t.id)),
                       ],
                     ),
                   );
@@ -732,28 +795,28 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Tambah Tujuan',
+              Text('Tambah Tujuan',
                   style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.bold,
-                      color: AppColors.darkNavy)),
+                      color: AppColors.text(context))),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 'Tentukan tujuan finansialmu sendiri (contoh: Tabungan Darurat, Beli Laptop).',
                 style: TextStyle(
-                    fontSize: 10, color: AppColors.textGrey),
+                    fontSize: 10, color: AppColors.textSub(context)),
               ),
               const SizedBox(height: 12),
 
               // Pilih Ikon
-              const Text('Pilih Ikon',
+              Text('Pilih Ikon',
                   style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
-                      color: AppColors.darkNavy)),
+                      color: AppColors.text(context))),
               const SizedBox(height: 8),
               SizedBox(
-                height: 60,
+                height: 56,
                 child: ListView.builder(
                   scrollDirection: Axis.horizontal,
                   itemCount: TargetIcons.all.length,
@@ -764,22 +827,18 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
                       onTap: () =>
                           setState(() => _targetIconKey = ic.key),
                       child: Container(
-                        width: 48,
+                        width: 50,
                         margin: const EdgeInsets.only(right: 8),
                         decoration: BoxDecoration(
-                          color: isSelected
-                              ? ic.color.withValues(alpha: 0.2)
-                              : AppColors.offWhite,
-                          borderRadius: BorderRadius.circular(10),
+                          color: ic.color.withValues(alpha: isSelected ? 0.26 : 0.14),
+                          borderRadius: BorderRadius.circular(14),
                           border: Border.all(
-                            color: isSelected
-                                ? ic.color
-                                : AppColors.lightGrey,
-                            width: isSelected ? 2 : 1,
+                            color: isSelected ? ic.color : Colors.transparent,
+                            width: 2,
                           ),
                         ),
                         child: Icon(ic.icon,
-                            color: ic.color, size: 22),
+                            color: ic.color, size: 24),
                       ),
                     );
                   },
@@ -796,15 +855,15 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
               const SizedBox(height: 12),
 
               // ===== PERIODE (DATE RANGE PICKER) =====
-              const Text('Periode Target',
+              Text('Periode Target',
                   style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
-                      color: AppColors.darkNavy)),
+                      color: AppColors.text(context))),
               const SizedBox(height: 2),
-              const Text('Pilih rentang tanggal mulai & selesai',
+              Text('Pilih rentang tanggal mulai & selesai',
                   style: TextStyle(
-                      fontSize: 9.5, color: AppColors.textGrey)),
+                      fontSize: 9.5, color: AppColors.textSub(context))),
               const SizedBox(height: 6),
               InkWell(
                 onTap: () async {
@@ -824,13 +883,11 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
                             : null,
                     builder: (context, child) {
                       return Theme(
-                        data: ThemeData(
-                          colorScheme: ColorScheme.light(
-                            primary: AppColors.primaryBlue,
-                            onPrimary: Colors.white,
-                            surface: Colors.white,
-                            onSurface: AppColors.darkNavy,
-                          ),
+                        data: Theme.of(context).copyWith(
+                          colorScheme: Theme.of(context).colorScheme.copyWith(
+                                primary: AppColors.primaryBlue,
+                                onPrimary: Colors.white,
+                              ),
                         ),
                         child: child!,
                       );
@@ -852,32 +909,34 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
                   padding: const EdgeInsets.symmetric(
                       horizontal: 12, vertical: 12),
                   decoration: BoxDecoration(
-                    color: AppColors.offWhite,
+                    color: AppColors.surface(context),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
                       color: _targetTanggalMulai != null
                           ? AppColors.primaryBlue
-                          : AppColors.lightGrey,
+                          : AppColors.border(context),
                       width: _targetTanggalMulai != null ? 1.5 : 1,
                     ),
                   ),
                   child: Row(
                     children: [
-                      Icon(
-                        Icons.calendar_month,
+                      AppIconBox(
+                        icon: Icons.calendar_month_rounded,
                         color: _targetTanggalMulai != null
                             ? AppColors.primaryBlue
-                            : AppColors.textGrey,
-                        size: 20,
+                            : AppIcons.slate,
+                        size: 32,
+                        radius: 9,
+                        iconSize: 18,
                       ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: _targetTanggalMulai == null
-                            ? const Text(
+                            ? Text(
                                 'Pilih tanggal mulai & selesai',
                                 style: TextStyle(
                                     fontSize: 12,
-                                    color: AppColors.lightGrey),
+                                    color: AppColors.border(context)),
                               )
                             : Column(
                                 crossAxisAlignment:
@@ -885,18 +944,18 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
                                 children: [
                                   Text(
                                     '${_formatTanggal(_targetTanggalMulai!)} – ${_formatTanggal(_targetTanggalSelesai!)}',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.bold,
-                                      color: AppColors.darkNavy,
+                                      color: AppColors.text(context),
                                     ),
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
                                     '${_targetTanggalSelesai!.difference(_targetTanggalMulai!).inDays + 1} hari',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                         fontSize: 10,
-                                        color: AppColors.textGrey),
+                                        color: AppColors.textSub(context)),
                                   ),
                                 ],
                               ),
@@ -908,10 +967,10 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
                             _targetTanggalSelesai = null;
                           }),
                           borderRadius: BorderRadius.circular(12),
-                          child: const Padding(
-                            padding: EdgeInsets.all(4),
-                            child: Icon(Icons.close,
-                                size: 16, color: AppColors.textGrey),
+                          child: Padding(
+                            padding: const EdgeInsets.all(4),
+                            child: Icon(Icons.close_rounded,
+                                size: 16, color: AppColors.textSub(context)),
                           ),
                         ),
                     ],
@@ -923,9 +982,10 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
               // Jumlah Target
               CustomTextField(
                 label: 'Jumlah Target',
-                hint: 'Contoh: 1000000',
+                hint: 'Contoh: 1.000.000',
                 controller: _targetJumlahController,
                 keyboardType: TextInputType.number,
+                inputFormatters: [RupiahInputFormatter()],
               ),
               const SizedBox(height: 14),
 
@@ -936,7 +996,7 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
                   onPressed: () {
                     final nama = _targetNamaController.text.trim();
                     final jumlah =
-                        double.tryParse(_targetJumlahController.text) ?? 0;
+                        Fmt.parseRp(_targetJumlahController.text) ?? 0;
 
                     if (nama.isEmpty) {
                       _showSnack('Nama target tidak boleh kosong');
@@ -967,12 +1027,12 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
                       _targetTanggalSelesai = null;
                     });
                   },
-                  icon: const Icon(Icons.add, size: 18),
+                  icon: const Icon(Icons.add_rounded, size: 18),
                   label: const Text('Tambahkan Tujuan',
                       style: TextStyle(
                           fontSize: 12, fontWeight: FontWeight.bold)),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primaryBlue,
+                    backgroundColor: AppColors.actionBlue,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(
@@ -993,7 +1053,7 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.card(context),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.05),
@@ -1009,8 +1069,8 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
               child: OutlinedButton(
                 onPressed: _prevStep,
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.darkNavy,
-                  side: const BorderSide(color: AppColors.lightGrey),
+                  foregroundColor: AppColors.text(context),
+                  side: BorderSide(color: AppColors.border(context)),
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8),
@@ -1033,7 +1093,7 @@ class _SetupSimulationPageState extends State<SetupSimulationPage> {
                 : CustomButton(
                     label: 'Konfirmasi',
                     onPressed: _showKonfirmasi,
-                    color: AppColors.primaryBlue,
+                    color: AppColors.actionBlue,
                   ),
           ),
         ],

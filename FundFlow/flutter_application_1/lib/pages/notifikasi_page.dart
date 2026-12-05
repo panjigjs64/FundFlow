@@ -26,10 +26,10 @@ class NotifikasiPage extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Row(
               children: [
-                _filterChip('Semua', true),
-                _filterChip('Transaksi', false),
-                _filterChip('Target', false),
-                _filterChip('Sistem', false),
+                _filterChip(context, 'Semua', true),
+                _filterChip(context, 'Transaksi', false),
+                _filterChip(context, 'Target', false),
+                _filterChip(context, 'Sistem', false),
               ],
             ),
           ),
@@ -96,19 +96,19 @@ class NotifikasiPage extends StatelessWidget {
     );
   }
 
-  Widget _filterChip(String label, bool isActive) {
+  Widget _filterChip(BuildContext context, String label, bool isActive) {
     return Container(
       margin: const EdgeInsets.only(right: 8),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
         color: isActive ? AppColors.primaryGreen : Colors.transparent,
         borderRadius: BorderRadius.circular(20),
-        border: isActive ? null : Border.all(color: AppColors.lightGrey),
+        border: isActive ? null : Border.all(color: AppColors.border(context)),
       ),
       child: Text(
         label,
         style: TextStyle(
-            color: isActive ? Colors.white : AppColors.textGrey,
+            color: isActive ? Colors.white : AppColors.textSub(context),
             fontSize: 12,
             fontWeight: FontWeight.bold),
       ),

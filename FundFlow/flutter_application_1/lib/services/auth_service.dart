@@ -1,5 +1,6 @@
 import '../models/user_model.dart';
 import '../repositories/local_storage.dart';
+import 'api_service.dart';
 
 class AuthResult {
   final bool success;
@@ -11,6 +12,21 @@ class AuthResult {
 
 class AuthService {
   final LocalStorage _storage = LocalStorage();
+  final ApiService _api = ApiService();
+
+  UserModel _mapToUserModel(Map<String, dynamic> data, {UserModel? fallback}) {
+    return UserModel(
+      id: data['id'].toString(),
+      nama: data['nama'] ?? fallback?.nama ?? '',
+      email: data['email'] ?? fallback?.email ?? '',
+      password: '',
+      institusi: fallback?.institusi,
+      tingkat: fallback?.tingkat,
+      tahunLulus: fallback?.tahunLulus,
+      nomorTelepon: fallback?.nomorTelepon,
+      fotoBase64: data['fotoBase64'],
+    );
+  }
 
   // ====== REGISTER ======
   Future<AuthResult> register({
@@ -18,7 +34,6 @@ class AuthService {
     required String email,
     required String password,
   }) async {
-    // Validasi
     if (nama.trim().isEmpty) {
       return AuthResult(success: false, message: 'Nama tidak boleh kosong');
     }
@@ -30,25 +45,25 @@ class AuthService {
           success: false, message: 'Kata sandi minimal 6 karakter');
     }
 
-    // Cek duplikat
-    final existing = await _storage.findUserByEmail(email);
-    if (existing != null) {
+    try {
+      final res = await _api.register(nama.trim(), email.trim(), password);
+      final user = _mapToUserModel(res);
+
+      // Simpan cadangan lokal
+      await _storage.setCurrentUser(user.id);
+      final existing = await _storage.findUserByEmail(user.email);
+      if (existing == null) {
+        await _storage.addUser(user);
+      }
+
       return AuthResult(
-          success: false, message: 'Email sudah terdaftar');
+          success: true, message: 'Registrasi berhasil', user: user);
+    } on ApiException catch (e) {
+      return AuthResult(success: false, message: e.message);
+    } catch (_) {
+      return AuthResult(
+          success: false, message: 'Gagal terhubung ke server');
     }
-
-    // Simpan user
-    final user = UserModel(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
-      nama: nama.trim(),
-      email: email.trim(),
-      password: password,
-    );
-    await _storage.addUser(user);
-    await _storage.setCurrentUser(user.id);
-
-    return AuthResult(
-        success: true, message: 'Registrasi berhasil', user: user);
   }
 
   // ====== LOGIN ======
@@ -56,61 +71,93 @@ class AuthService {
     required String email,
     required String password,
   }) async {
-    final user = await _storage.findUserByEmail(email);
-    if (user == null) {
+    try {
+      final res = await _api.login(email.trim(), password);
+      final localUser = await _storage.findUserByEmail(email.trim());
+      final user = _mapToUserModel(res, fallback: localUser);
+
+      await _storage.setCurrentUser(user.id);
+      if (localUser == null) {
+        await _storage.addUser(user);
+      }
+
+      return AuthResult(success: true, message: 'Login berhasil', user: user);
+    } on ApiException catch (e) {
+      return AuthResult(success: false, message: e.message);
+    } catch (_) {
       return AuthResult(
-          success: false, message: 'Akun tidak ditemukan');
+          success: false, message: 'Gagal terhubung ke server');
     }
-    if (user.password != password) {
-      return AuthResult(success: false, message: 'Kata sandi salah');
-    }
-    await _storage.setCurrentUser(user.id);
-    return AuthResult(
-        success: true, message: 'Login berhasil', user: user);
   }
 
   // ====== LOGOUT ======
   Future<void> logout() async {
+    await _api.logout();
     await _storage.clearSession();
   }
 
   // ====== CEK SESSION ======
   Future<UserModel?> getCurrentUser() async {
-    final id = await _storage.getCurrentUserId();
-    if (id == null) return null;
-    final users = await _storage.getAllUsers();
-    try {
-      return users.firstWhere((u) => u.id == id);
-    } catch (_) {
+    final res = await _api.me();
+    if (res == null) {
+      await _storage.clearSession();
       return null;
     }
+
+    final users = await _storage.getAllUsers();
+    UserModel? localUser;
+    try {
+      localUser = users.firstWhere((u) => u.id == res['id'].toString());
+    } catch (_) {}
+
+    final user = _mapToUserModel(res, fallback: localUser);
+    await _storage.setCurrentUser(user.id);
+    return user;
   }
 
   // ====== UPDATE PROFIL ======
   Future<UserModel?> updateProfile({
     required String userId,
+    String? nama,
     String? institusi,
     String? tingkat,
     String? tahunLulus,
     String? nomorTelepon,
+    String? fotoBase64,
+    bool hapusFoto = false,
   }) async {
-    final users = await _storage.getAllUsers();
-    final idx = users.indexWhere((u) => u.id == userId);
-    if (idx == -1) return null;
+    try {
+      final res = await _api.updateProfile(
+        nama: nama,
+        fotoBase64: fotoBase64,
+        hapusFoto: hapusFoto,
+      );
 
-    final old = users[idx];
-    final updated = UserModel(
-      id: old.id,
-      nama: old.nama,
-      email: old.email,
-      password: old.password,
-      institusi: institusi ?? old.institusi,
-      tingkat: tingkat ?? old.tingkat,
-      tahunLulus: tahunLulus ?? old.tahunLulus,
-      nomorTelepon: nomorTelepon ?? old.nomorTelepon,
-    );
-    users[idx] = updated;
-    await _storage.saveAllUsers(users);
-    return updated;
+      final users = await _storage.getAllUsers();
+      final idx = users.indexWhere((u) => u.id == userId);
+      final old = idx != -1 ? users[idx] : null;
+
+      final updated = UserModel(
+        id: res['id'].toString(),
+        nama: res['nama'] ?? old?.nama ?? '',
+        email: res['email'] ?? old?.email ?? '',
+        password: '',
+        institusi: institusi ?? old?.institusi,
+        tingkat: tingkat ?? old?.tingkat,
+        tahunLulus: tahunLulus ?? old?.tahunLulus,
+        nomorTelepon: nomorTelepon ?? old?.nomorTelepon,
+        fotoBase64: res['fotoBase64'],
+      );
+
+      if (idx != -1) {
+        users[idx] = updated;
+      } else {
+        users.add(updated);
+      }
+      await _storage.saveAllUsers(users);
+      return updated;
+    } catch (_) {
+      return null;
+    }
   }
 }

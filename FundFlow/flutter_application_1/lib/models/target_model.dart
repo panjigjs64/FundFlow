@@ -33,6 +33,14 @@ class TargetModel {
     return tanggalSelesai.difference(now).inDays + 1;
   }
 
+  /// Hitung mundur: sisa hari dari tanggal simulasi [sekarang] sampai tenggat.
+  /// Negatif = sudah lewat tenggat.
+  int hariMenujuTenggat(DateTime sekarang) {
+    final a = DateTime(sekarang.year, sekarang.month, sekarang.day);
+    final b = DateTime(tanggalSelesai.year, tanggalSelesai.month, tanggalSelesai.day);
+    return b.difference(a).inDays;
+  }
+
   /// Progress waktu (0.0 - 1.0) — berapa persen waktu sudah berjalan
   double get progressWaktu {
     if (totalHari <= 0) return 0;

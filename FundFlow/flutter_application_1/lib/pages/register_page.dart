@@ -62,7 +62,7 @@ class _RegisterPageState extends State<RegisterPage> {
               child: Container(
                 padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.card(context),
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Column(
@@ -81,21 +81,21 @@ class _RegisterPageState extends State<RegisterPage> {
                       ),
                     ),
                     const SizedBox(height: 20),
-                    const Text(
+                    Text(
                       'Buat Akun',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
-                        color: AppColors.darkNavy,
+                        color: AppColors.text(context),
                       ),
                     ),
                     const SizedBox(height: 8),
-                    const Text(
+                    Text(
                       'Lengkapi data diri di bawah untuk mulai.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                          fontSize: 12, color: AppColors.textGrey),
+                          fontSize: 12, color: AppColors.textSub(context)),
                     ),
                     const SizedBox(height: 20),
                     CustomTextField(
@@ -133,10 +133,10 @@ class _RegisterPageState extends State<RegisterPage> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Text(
+                        Text(
                           'Sudah punya akun?',
                           style: TextStyle(
-                              fontSize: 12, color: AppColors.textGrey),
+                              fontSize: 12, color: AppColors.textSub(context)),
                         ),
                         TextButton(
                           onPressed: () => Navigator.pop(context),

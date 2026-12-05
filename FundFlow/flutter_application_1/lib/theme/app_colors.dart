@@ -7,6 +7,8 @@ class AppColors {
   
   // 1. PRIMARY (Emerald Green)
   static const Color primaryGreen = Color(0xFF20B493); 
+  /// Biru pekat untuk tombol berisi teks putih (primaryBlue terlalu pucat).
+  static const Color actionBlue = Color(0xFF2563EB);
   static const Color primaryBlue = Color(0xFF8ED5F7); // Sky Blue (Digunakan sebagai aksen)
 
   // 2. SECONDARY (Deep Teal)
@@ -32,12 +34,12 @@ class AppColors {
   // ============================================================
   // ==================== DARK MODE =============================
   // ============================================================
-  static const Color darkBg = Color(0xFF0F172A);
-  static const Color darkSurface = Color(0xFF1E293B);
-  static const Color darkCard = Color(0xFF1E293B);
-  static const Color darkBorder = Color(0xFF334155);
-  static const Color darkTextPrimary = Color(0xFFF1F5F9);
-  static const Color darkTextSecondary = Color(0xFF94A3B8);
+  static const Color darkBg = Color(0xFF0C1815);
+  static const Color darkSurface = Color(0xFF10211D); // isian input & chip
+  static const Color darkCard = Color(0xFF162A25);
+  static const Color darkBorder = Color(0xFF2A453E);
+  static const Color darkTextPrimary = Color(0xFFDCEBE6); // putih kehijauan, tidak menyilaukan
+  static const Color darkTextSecondary = Color(0xFF8FABA3);
   static const Color darkHeaderGreen = Color(0xFF0B3A31);
   static const Color darkHeaderBlue = Color(0xFF0F2A3F);
 
@@ -72,4 +74,11 @@ class AppColors {
 
   static Color inputFill(BuildContext context) =>
       isDark(context) ? darkSurface : const Color(0xFFF8FAFC);
+
+  /// Pengganti `offWhite` yang sadar tema: isian input, chip, kotak lembut.
+  static Color surface(BuildContext context) =>
+      isDark(context) ? darkSurface : offWhite;
+
+  /// Warna teks/ikon di atas permukaan berwarna brand (tombol hijau, dsb).
+  static const Color onBrand = Colors.white;
 }
